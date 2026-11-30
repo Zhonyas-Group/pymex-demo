@@ -10,11 +10,9 @@ export const PASSWORD_DEMO = '12345678';
 
 export const CUENTAS_DEMO = [
   { email: 'admin@test.com', etiqueta: 'Superadmin', descripcion: 'Administra la plataforma: empresas, usuarios, soporte y auditoría.' },
-  { email: 'dueno@test.com', etiqueta: 'Dueño · Ferretería', descripcion: 'Dueño de Ferretería El Progreso: acceso total a su empresa.' },
-  { email: 'ventas@test.com', etiqueta: 'Ventas y caja', descripcion: 'Empleado de la ferretería: catálogo, cotizaciones, facturas, cobros y caja.' },
-  { email: 'inventario@test.com', etiqueta: 'Inventario', descripcion: 'Empleado de la ferretería: productos, entradas, salidas, proveedores y transferencias.' },
-  { email: 'caribe@test.com', etiqueta: 'Dueña · Salón', descripcion: 'Dueña de Salón Caribe, negocio de servicios con agenda de citas.' },
-  { email: 'empleado@test.com', etiqueta: 'Estilista', descripcion: 'Empleada del salón que solo ve los registros que ella crea.' },
+  { email: 'dueno@test.com', etiqueta: 'Dueño', descripcion: 'Dueño de Ferretería El Progreso: acceso total a la empresa.' },
+  { email: 'ventas@test.com', etiqueta: 'Ventas y caja', descripcion: 'Empleado: catálogo, cotizaciones, facturas, cobros, caja y agenda de citas.' },
+  { email: 'inventario@test.com', etiqueta: 'Inventario', descripcion: 'Empleado: productos, entradas, salidas, proveedores y transferencias.' },
 ] as const;
 
 const ZONA = 'America/Santo_Domingo';
@@ -71,6 +69,7 @@ const PERMISOS_VENTAS = [
   'anticipos.ver', 'anticipos.registrar', 'anticipos.aplicar',
   'clientes.ver', 'clientes.crear', 'clientes.editar',
   'caja.ver', 'caja.abrir', 'caja.cerrar', 'caja.aportes', 'caja.retiros',
+  'citas.ver', 'citas.crear', 'citas.editar',
   'reportes.ver',
 ];
 const PERMISOS_INVENTARIO = [
@@ -80,15 +79,6 @@ const PERMISOS_INVENTARIO = [
   'transferencias.solicitar', 'transferencias.gestionar',
   'cotizaciones.ver', 'facturas.ver',
 ];
-const PERMISOS_ESTILISTA = [
-  'productos.ver', 'catalogo.usar',
-  'cotizaciones.ver', 'cotizaciones.crear',
-  'facturas.ver', 'facturas.crear', 'facturas.registrar_pago',
-  'clientes.ver', 'clientes.crear', 'clientes.editar',
-  'citas.ver', 'citas.crear', 'citas.editar',
-  'reportes.ver',
-];
-
 interface Empresa { id: number }
 
 async function crearEmpresa(admin: string, nombre: string, slug: string, email: string): Promise<Empresa> {
@@ -325,104 +315,25 @@ async function sembrarFerreteria(admin: string, registro: Registro): Promise<voi
     }
   }
   registro('Ferretería El Progreso: ventas, caja y gastos');
-}
-
-async function sembrarSalon(admin: string, registro: Registro): Promise<void> {
-  const empresa = await crearEmpresa(admin, 'Salón Caribe', 'salon-caribe', 'caribe@test.com');
-  const dueno = await login('caribe@test.com');
-  await agregarEmpleado(admin, dueno, empresa.id, 'empleado@test.com', PERMISOS_ESTILISTA, 'propio');
-  registro('Salón Caribe: empresa y equipo');
-
-  await opcional(registro, 'datos del salón', () => llamarApi('PUT', `/empresas/${empresa.id}/datos`, {
-    token: dueno,
-    body: {
-      nombre: 'Salón Caribe', telefono: '809-555-0300', whatsapp: '809-555-0300', instagram: '@saloncaribe.demo',
-      direccion: 'Av. Winston Churchill 88, Santo Domingo', mostrar_direccion_documentos: true,
-    },
-  }));
-  await opcional(registro, 'colores del salón', () => llamarApi('PUT', `/empresas/${empresa.id}/tema`, {
-    token: dueno, body: { tema: { primary: '#0F766E', secondary: '#F59E0B', background: '#F8FAFC' } },
-  }));
-
-  const items: Record<string, number> = {};
-  for (const servicio of [
-    { nombre: 'Corte de cabello', precio_venta: 500, costo_estimado: 120 },
-    { nombre: 'Tinte completo', precio_venta: 2500, costo_estimado: 900 },
-    { nombre: 'Manicure', precio_venta: 450, costo_estimado: 120 },
-    { nombre: 'Pedicure', precio_venta: 600, costo_estimado: 150 },
-    { nombre: 'Tratamiento capilar', precio_venta: 1800, costo_estimado: 600 },
-  ]) {
-    items[servicio.nombre] = await crearProducto(dueno, { tipo: 'Servicio', categoria: 'Servicios', ...servicio });
-  }
-  for (const producto of [
-    { nombre: 'Shampoo profesional 1 L', precio_venta: 850, stock_minimo: 4, entrada: [12, 520] },
-    { nombre: 'Acondicionador hidratante 1 L', precio_venta: 790, stock_minimo: 4, entrada: [10, 480] },
-    { nombre: 'Esmalte de uñas', precio_venta: 250, stock_minimo: 10, entrada: [6, 140] },
-  ]) {
-    const id = await crearProducto(dueno, { tipo: 'Producto', categoria: 'Productos de belleza', nombre: producto.nombre, precio_venta: producto.precio_venta, stock_minimo: producto.stock_minimo });
-    items[producto.nombre] = id;
-    await llamarApi('POST', '/entradas', {
-      token: dueno, body: { fecha: dia(-20), producto_id: id, cantidad: producto.entrada[0], precio_compra_historico: producto.entrada[1] },
-    });
-  }
-  const clientes: Record<string, number> = {};
-  for (const cliente of [
-    { nombre: 'Laura Méndez', telefono: '809-555-0301' },
-    { nombre: 'Carolina Báez', telefono: '829-555-0302', correo: 'carolina.baez@correo-demo.com' },
-    { nombre: 'Rosa Peralta', telefono: '849-555-0303' },
-  ]) {
-    clientes[cliente.nombre] = await crearCliente(dueno, cliente);
-  }
-  registro('Salón Caribe: servicios, productos y clientes');
 
   const citas = [
-    { cliente: 'Laura Méndez', servicio: 'Corte de cabello', fecha: dia(-2), inicio: '10:00', fin: '10:45', estado: 'Completada' },
-    { cliente: 'Laura Méndez', servicio: 'Tratamiento capilar', fecha: dia(0), inicio: '10:00', fin: '11:00', estado: 'Confirmada' },
-    { cliente: 'Carolina Báez', servicio: 'Tinte completo', fecha: dia(0), inicio: '15:00', fin: '17:00', estado: 'Pendiente' },
-    { cliente: 'Rosa Peralta', servicio: 'Manicure', fecha: dia(1), inicio: '11:00', fin: '11:45', estado: 'Pendiente' },
-    { cliente: 'Rosa Peralta', servicio: 'Pedicure', fecha: dia(3), inicio: '16:00', fin: '17:00', estado: 'Pendiente' },
+    { cliente: 'José Ramírez', servicio: 'Instalación eléctrica básica', titulo: 'Revisión del breaker principal', fecha: dia(-3), inicio: '09:00', fin: '10:30', estado: 'Completada' },
+    { cliente: 'Taller Eléctrico Gómez', servicio: 'Entrega a domicilio', titulo: 'Entrega de cable THHN', fecha: dia(0), inicio: '10:00', fin: '11:00', estado: 'Confirmada' },
+    { cliente: 'María Fernández', servicio: 'Instalación eléctrica básica', titulo: 'Instalación de lámparas en sala', fecha: dia(0), inicio: '15:00', fin: '17:00', estado: 'Pendiente' },
+    { cliente: 'Constructora Los Prados, SRL', servicio: 'Entrega a domicilio', titulo: 'Entrega de cemento en obra', fecha: dia(1), inicio: '08:30', fin: '09:30', estado: 'Pendiente' },
+    { cliente: 'José Ramírez', servicio: 'Corte de tubería a la medida', titulo: 'Corte de tubos para baño', fecha: dia(2), inicio: '14:00', fin: '14:30', estado: 'Pendiente' },
   ];
   for (const cita of citas) {
-    await opcional(registro, `cita ${cita.servicio}`, () => llamarApi('POST', '/citas', {
+    await opcional(registro, `cita ${cita.titulo}`, () => llamarApi('POST', '/citas', {
       token: dueno,
       body: {
-        cliente_id: clientes[cita.cliente], producto_id: items[cita.servicio], titulo: `${cita.servicio} · ${cita.cliente}`,
+        cliente_id: clientes[cita.cliente], producto_id: productos[cita.servicio], titulo: cita.titulo,
         fecha: cita.fecha, hora_inicio: cita.inicio, hora_fin: cita.fin, estado: cita.estado,
-        responsable: 'Estilista principal', recordatorio_minutos: 60,
+        responsable: 'Técnico de la ferretería', recordatorio_minutos: 60,
       },
     }));
   }
-
-  await opcional(registro, 'venta del salón', async () => {
-    const venta = await llamarApi<{ numero: string }>('POST', '/facturas/pos', {
-      token: dueno,
-      body: {
-        clienteId: clientes['Laura Méndez'], fecha: dia(-2),
-        items: [
-          { producto_id: items['Corte de cabello'], cantidad: 1 },
-          { producto_id: items['Shampoo profesional 1 L'], cantidad: 1 },
-        ],
-      },
-    });
-    const factura = await facturaPorNumero(dueno, venta.numero);
-    if (factura) {
-      await llamarApi('POST', `/facturas/${factura.id}/pagos`, {
-        token: dueno, body: { fecha: dia(-2), monto: Number(factura.saldo_pendiente ?? factura.total), metodoPago: 'Tarjeta', referencia: 'AUT-77310' },
-      });
-    }
-  });
-  await opcional(registro, 'cotización del salón', () => llamarApi('POST', '/cotizaciones/admin', {
-    token: dueno,
-    body: {
-      clienteId: clientes['Carolina Báez'], fecha: dia(-1), observaciones: 'Paquete para boda.',
-      items: [
-        { producto_id: items['Tinte completo'], cantidad: 1 },
-        { producto_id: items['Manicure'], cantidad: 3 },
-        { producto_id: items['Pedicure'], cantidad: 3 },
-      ],
-    },
-  }));
-  registro('Salón Caribe: citas y ventas');
+  registro('Ferretería El Progreso: agenda de citas');
 }
 
 /** Siembra cuentas y datos. Lanza error solo si falla algo esencial (cuentas/empresas). */
@@ -431,5 +342,4 @@ export async function sembrarDemo(registro: Registro = () => undefined): Promise
   registro('Cuentas de prueba');
   const admin = await login('admin@test.com');
   await sembrarFerreteria(admin, registro);
-  await sembrarSalon(admin, registro);
 }

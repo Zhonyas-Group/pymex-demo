@@ -5,7 +5,7 @@ import { PASOS_ESQUEMA, VERSION_ESQUEMA } from './generated/esquema';
 import { setDemoDatabase } from './shims/pg';
 
 /** Cambia este número para obligar a todos los navegadores a regenerar sus datos. */
-export const VERSION_DATOS_DEMO = 1;
+export const VERSION_DATOS_DEMO = 2;
 const VERSION_COMPLETA = `${VERSION_ESQUEMA}-${VERSION_DATOS_DEMO}`;
 
 export interface BaseDemo {

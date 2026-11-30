@@ -10,18 +10,18 @@
 
 Contraseña para todas: **`12345678`** (también aparecen como accesos rápidos en la pantalla de inicio de sesión).
 
+Empresa de ejemplo: **Ferretería El Progreso** (dos sucursales, inventario, servicios, ventas a crédito,
+caja abierta, agenda de citas y una transferencia pendiente).
+
 | Cuenta | Rol | Qué permite probar |
 | --- | --- | --- |
 | `admin@test.com` | Superadministrador | Panel de plataforma: empresas, usuarios, auditoría, soporte y exportaciones. |
-| `dueno@test.com` | Dueño · Ferretería El Progreso | Todos los módulos: inventario, ventas, cobros, caja, gastos, sucursales, reportes, equipo y configuración. |
-| `ventas@test.com` | Empleado · Ventas y caja | Catálogo, cotizaciones, facturas, cobros, anticipos, clientes y caja. |
+| `dueno@test.com` | Dueño | Todos los módulos: inventario, ventas, cobros, caja, gastos, citas, sucursales, reportes, equipo y configuración. |
+| `ventas@test.com` | Empleado · Ventas y caja | Catálogo, cotizaciones, facturas, cobros, anticipos, clientes, caja y agenda de citas. |
 | `inventario@test.com` | Empleado · Inventario | Productos, costos, entradas, salidas, proveedores y transferencias entre sucursales. |
-| `caribe@test.com` | Dueña · Salón Caribe | Negocio de servicios: agenda de citas, colores propios y vitrina pública. |
-| `empleado@test.com` | Empleada · Estilista | Alcance "propio": solo ve las cotizaciones, facturas y citas que ella registra. |
 
-Vitrinas públicas (sin iniciar sesión):
-[Ferretería El Progreso](https://zhonyas-group.github.io/pymex-demo/ferreteria-progreso) ·
-[Salón Caribe](https://zhonyas-group.github.io/pymex-demo/salon-caribe).
+Vitrina pública (sin iniciar sesión):
+[Ferretería El Progreso](https://zhonyas-group.github.io/pymex-demo/ferreteria-progreso).
 
 El botón **DEMO** en la parte superior permite restablecer los datos de ejemplo.
 

@@ -119,7 +119,7 @@ export function mostrarBarraDemo(restablecer: () => Promise<void>): void {
     el('p', { margin: '0 0 8px', color: '#4b5563', lineHeight: '1.45' },
       'Pymex corre completo dentro de tu navegador, con su propia base de datos PostgreSQL. Puedes crear, editar y borrar con libertad: nada sale de este equipo ni afecta a clientes reales.'),
     el('p', { margin: '0 0 12px', color: '#4b5563', lineHeight: '1.45' },
-      'Cuentas de prueba: admin@test.com, dueno@test.com, ventas@test.com, inventario@test.com, caribe@test.com y empleado@test.com. Contraseña: 12345678.'),
+      'Empresa de ejemplo: Ferretería El Progreso. Cuentas: admin@test.com, dueno@test.com, ventas@test.com e inventario@test.com. Contraseña: 12345678.'),
   );
   const acciones = el('div', { display: 'flex', gap: '8px', flexWrap: 'wrap' });
   const reset = boton('Restablecer datos de ejemplo', false);

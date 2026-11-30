@@ -25,11 +25,9 @@ interface LoginViewProps {
 const TEST_PASSWORD = '12345678';
 const TEST_ACCOUNTS = [
   { label: 'Superadmin', email: 'admin@test.com' },
-  { label: 'Dueño · Ferretería', email: 'dueno@test.com' },
+  { label: 'Dueño', email: 'dueno@test.com' },
   { label: 'Ventas y caja', email: 'ventas@test.com' },
   { label: 'Inventario', email: 'inventario@test.com' },
-  { label: 'Dueña · Salón', email: 'caribe@test.com' },
-  { label: 'Estilista', email: 'empleado@test.com' },
 ] as const;
 
 const showTestAccounts = import.meta.env.VITE_SHOW_TEST_ACCOUNTS === 'true';
