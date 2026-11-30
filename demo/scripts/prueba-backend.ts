@@ -83,6 +83,18 @@ const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santo_Domingo'
 const venta = await llamarApi('POST', '/facturas/pos', { token: ventas, body: { fecha: hoy, nombre: 'Cliente de mostrador', telefono: '809-555-9999', items: [{ producto_id: bombillo.id, cantidad: 3 }] } });
 ok(Boolean(venta.numero), `factura POS del vendedor: ${venta.numero}`);
 
+console.log('\nTransferencia entre sucursales');
+const inventario = tokens['inventario@test.com'];
+const [transferencia] = await llamarApi<any[]>('GET', '/transferencias', { token: inventario });
+ok(transferencia?.estado === 'Solicitada', `inventario ve la solicitud de la Sucursal Norte (${transferencia?.estado})`);
+await llamarApi('PUT', `/transferencias/${transferencia.id}/estado`, { token: inventario, body: { accion: 'aprobar', respuesta: 'Aprobada, sale hoy.' } });
+await llamarApi('PUT', `/transferencias/${transferencia.id}/estado`, { token: inventario, body: { accion: 'despachar' } });
+const sucursalesDueno = await llamarApi<any[]>('GET', '/sucursales', { token: dueno });
+const norte = sucursalesDueno.find((s) => !s.es_principal);
+await llamarApi('PUT', `/transferencias/${transferencia.id}/estado`, { token: dueno, sucursalId: Number(norte.id), body: { accion: 'recibir' } });
+const [recibida] = await llamarApi<any[]>('GET', '/transferencias', { token: dueno, sucursalId: Number(norte.id) });
+ok(recibida?.estado === 'Completada', `el dueño la recibe en la Sucursal Norte (${recibida?.estado})`);
+
 console.log('\nVitrina pública');
 const publica = await llamarApi('GET', '/empresas/by-slug/salon-caribe');
 ok(publica?.id, `slug salon-caribe → empresa ${publica?.id}`);
