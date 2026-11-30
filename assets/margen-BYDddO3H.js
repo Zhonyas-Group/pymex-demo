@@ -1,0 +1,4 @@
+import{r as e}from"./discount-ByXcmENk.js";/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */function u(n){const c=new Map,r=new Map;for(const t of n){const i=c.get(t.producto_id);(i===void 0||t.id>i)&&(c.set(t.producto_id,t.id),r.set(t.producto_id,t.precio_compra_historico))}return r}function p(n,c,r){const t=new Map,i=new Map;for(const o of n)o.sucursal_id===c&&(String(o.fecha).slice(0,10)>r||(o.observaciones??"").toLowerCase().includes("entrada compensatoria")||(t.set(o.producto_id,(t.get(o.producto_id)??0)+o.cantidad),i.set(o.producto_id,(i.get(o.producto_id)??0)+o.cantidad*o.precio_compra_historico)));const a=new Map;for(const[o,d]of t)d>0&&a.set(o,e((i.get(o)??0)/d));return a}function f(n,c){if(c===void 0)return null;const r=n-c,t=n>0?r/n*100:0;return{costo:c,monto:r,porcentaje:t}}export{f as a,p as b,u as c};

@@ -1,0 +1,1 @@
+let u=null;function a(n,s,l){const r=n.header("x-sucursal-id"),e=r==null?Number.NaN:Number(r),c=Number.isSafeInteger(e)&&e>0?e:null,t=globalThis.crypto.randomUUID();s.setHeader("X-Request-ID",t),u={sucursalId:c,requestId:t},l()}function d(){return u?.sucursalId??null}function o(){return u?.requestId??null}export{o as currentRequestId,a as requestContext,d as requestedSucursalId};

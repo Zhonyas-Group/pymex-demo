@@ -1,0 +1,1 @@
+function r(t=new Date){const e=t.getFullYear(),n=String(t.getMonth()+1).padStart(2,"0"),a=String(t.getDate()).padStart(2,"0");return`${e}-${n}-${a}`}function c(t){const e=/^(\d{4})-(\d{2})-(\d{2})$/.exec(t);return e?new Date(Number(e[1]),Number(e[2])-1,Number(e[3])):new Date(t)}export{r as f,c as p};
