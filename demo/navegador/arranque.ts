@@ -55,6 +55,30 @@ async function borrarDatosLocales(): Promise<void> {
   }
 }
 
+async function existeBaseLocal(): Promise<boolean> {
+  try {
+    return (await indexedDB.databases()).some((db) => db.name?.includes('pymex-demo') && db.name !== DB_ARCHIVOS);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Borra los datos locales y recarga. Reabrir IndexedDB en la misma página puede
+ * quedar bloqueado por la conexión anterior de PGlite; tras recargar ya no existe.
+ */
+async function regenerarYRecargar(): Promise<void> {
+  const intentos = Number(localStorage.getItem(CLAVE_REINICIOS) ?? 0);
+  if (intentos >= 2) {
+    localStorage.removeItem(CLAVE_REINICIOS);
+    throw new Error('No se pudieron borrar los datos anteriores del demo. Cierra las demás pestañas del demo y recarga.');
+  }
+  localStorage.setItem(CLAVE_REINICIOS, String(intentos + 1));
+  await borrarDatosLocales();
+  location.reload();
+  await new Promise<never>(() => undefined);
+}
+
 export async function restablecerDemo(): Promise<void> {
   desconectada = true;
   await cerrarBase?.().catch(() => undefined);
@@ -113,22 +137,26 @@ async function iniciar(): Promise<void> {
   const { setDemoFileStore } = await import('../runtime/shims/storage');
   setDemoFileStore(almacenArchivosNavegador);
 
-  const base = await abrirBaseDemo(DATA_DIR);
+  // Una base local dañada (p. ej. la pestaña se cerró mientras PGlite guardaba)
+  // puede fallar o quedarse colgada al abrir: en ese caso se borra y se recarga.
+  const habiaDatos = await existeBaseLocal();
+  let base: Awaited<ReturnType<typeof abrirBaseDemo>>;
+  try {
+    const apertura = abrirBaseDemo(DATA_DIR);
+    base = habiaDatos
+      ? await Promise.race([apertura, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('La base local no respondió.')), 30_000))])
+      : await apertura;
+  } catch (error) {
+    if (!habiaDatos) throw error;
+    console.warn('[pymex-demo] base local dañada; se regenera.', error);
+    carga.paso('Reparando el entorno de demostración…');
+    return regenerarYRecargar();
+  }
   if (base.estado === 'reiniciar') {
-    // Datos de otra versión del demo (o un sembrado interrumpido): se borran y se
-    // recarga la página. Reabrir IndexedDB en la misma página puede quedar
-    // bloqueado por la conexión anterior de PGlite.
+    // Datos de otra versión del demo (o un sembrado interrumpido).
     carga.paso('Actualizando el entorno de demostración…');
-    const intentos = Number(localStorage.getItem(CLAVE_REINICIOS) ?? 0);
-    if (intentos >= 2) {
-      localStorage.removeItem(CLAVE_REINICIOS);
-      throw new Error('No se pudieron borrar los datos anteriores del demo. Cierra las demás pestañas del demo y recarga.');
-    }
-    localStorage.setItem(CLAVE_REINICIOS, String(intentos + 1));
     await base.db.close().catch(() => undefined);
-    await borrarDatosLocales();
-    location.reload();
-    return;
+    return regenerarYRecargar();
   }
   localStorage.removeItem(CLAVE_REINICIOS);
 
