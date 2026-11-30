@@ -14,6 +14,7 @@ const BASE = import.meta.env.BASE_URL; // "/" en desarrollo, "/pymex-demo/" en G
 const API_PREFIX = `${BASE}backend`;
 const DATA_DIR = 'idb://pymex-demo';
 const LOCK = 'pymex-demo-base';
+const CLAVE_REINICIOS = 'demo-reinicios';
 
 (globalThis as any).Buffer = Buffer;
 (globalThis as any).process = { env: ENV_DEMO(new URL(API_PREFIX, location.origin).href), browser: true };
@@ -112,13 +113,24 @@ async function iniciar(): Promise<void> {
   const { setDemoFileStore } = await import('../runtime/shims/storage');
   setDemoFileStore(almacenArchivosNavegador);
 
-  let base = await abrirBaseDemo(DATA_DIR);
+  const base = await abrirBaseDemo(DATA_DIR);
   if (base.estado === 'reiniciar') {
+    // Datos de otra versión del demo (o un sembrado interrumpido): se borran y se
+    // recarga la página. Reabrir IndexedDB en la misma página puede quedar
+    // bloqueado por la conexión anterior de PGlite.
     carga.paso('Actualizando el entorno de demostración…');
-    await base.db.close();
+    const intentos = Number(localStorage.getItem(CLAVE_REINICIOS) ?? 0);
+    if (intentos >= 2) {
+      localStorage.removeItem(CLAVE_REINICIOS);
+      throw new Error('No se pudieron borrar los datos anteriores del demo. Cierra las demás pestañas del demo y recarga.');
+    }
+    localStorage.setItem(CLAVE_REINICIOS, String(intentos + 1));
+    await base.db.close().catch(() => undefined);
     await borrarDatosLocales();
-    base = await abrirBaseDemo(DATA_DIR);
+    location.reload();
+    return;
   }
+  localStorage.removeItem(CLAVE_REINICIOS);
 
   cerrarBase = () => base.db.close();
 
