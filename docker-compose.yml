@@ -1,0 +1,80 @@
+# Backend propio: PostgreSQL oficial + un servidor Node propio (server/),
+# que es el único backend HTTP de
+# la app. Fotos y logos viven en el volumen persistente uploads.
+#
+# Uso (variables en docker/supabase/.env, NO el .env de la raíz — ese es
+# para Vite/el navegador):
+#   cp docker/supabase/.env.example docker/supabase/.env
+#   sh docker/supabase/generate-keys.sh --update-env
+#   docker compose --env-file docker/supabase/.env up -d
+
+name: pymex
+
+services:
+
+  db:
+    container_name: pymex-db
+    image: postgres:17-alpine
+    restart: unless-stopped
+    command: >
+      postgres
+      -c shared_buffers=256MB
+      -c work_mem=16MB
+      -c effective_cache_size=512MB
+    volumes:
+      - ./docker/postgres/init-auth.sh:/docker-entrypoint-initdb.d/00-init-auth.sh:ro
+      # El esquema de negocio histórico está en supabase/*.sql; son scripts
+      # PostgreSQL normales y se cargan después de nuestro bootstrap propio.
+      - ./docker/supabase/volumes/db/init-business-schema.sh:/docker-entrypoint-initdb.d/10-init-business-schema.sh:ro
+      - ./:/workspace:ro
+      - db-data:/var/lib/postgresql/data:Z
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      POSTGRES_DB: ${POSTGRES_DB}
+
+  api:
+    volumes:
+      - uploads:/app/uploads
+    container_name: pymex-api
+    build:
+      context: ./server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORT}:8787"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8787/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    environment:
+      TZ: America/Santo_Domingo
+      PORT: 8787
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+      DATABASE_NAME: ${POSTGRES_DB}
+      # Los roles propios se crean en docker/postgres/bootstrap.sql.
+      AUTHENTICATOR_PASSWORD: ${POSTGRES_PASSWORD}
+      AUTH_ADMIN_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      TENANT_DATA_MASTER_KEY: ${TENANT_DATA_MASTER_KEY}
+      JWT_EXPIRY: ${JWT_EXPIRY}
+      JWT_MAX_SESSION_SECONDS: ${JWT_MAX_SESSION_SECONDS:-28800}
+      SITE_URL: ${SITE_URL}
+      STORAGE_DIR: /app/uploads
+      STORAGE_PUBLIC_BASE_URL: ${STORAGE_PUBLIC_BASE_URL:-${SITE_URL}/backend}
+
+volumes:
+  uploads:
+  db-data:

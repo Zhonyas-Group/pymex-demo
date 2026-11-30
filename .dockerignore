@@ -1,0 +1,17 @@
+.git
+.claude
+.agents
+.codex
+.env
+.env.old
+docker/supabase/.env
+docker/supabase/.env.old
+node_modules
+server/node_modules
+dist
+server/dist
+*.log
+pymex-produccion.tar.gz
+
+uploads
+backups

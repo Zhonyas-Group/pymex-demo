@@ -1,0 +1,121 @@
+# Compose adaptado para zhonyas-home (Dell OptiPlex, 1.6 GB RAM).
+# El servidor ya tiene cloudflared (sistema) + Caddy (Docker, red "web").
+# Este archivo NO compila: usa imágenes pre-construidas de GHCR.
+# Caddy enruta pymex.zhonyas.com → pymex-web:80.
+#
+# Uso:
+#   docker compose --env-file docker/supabase/.env -f docker-compose.server.yml up -d --wait
+
+name: pymex
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+
+  db:
+    container_name: pymex-db
+    image: postgres:17-alpine
+    restart: unless-stopped
+    command: >
+      postgres
+      -c shared_buffers=128MB
+      -c work_mem=8MB
+      -c effective_cache_size=256MB
+    volumes:
+      - ./docker/postgres/init-auth.sh:/docker-entrypoint-initdb.d/00-init-auth.sh:ro
+      - ./docker/supabase/volumes/db/init-business-schema.sh:/docker-entrypoint-initdb.d/10-init-business-schema.sh:ro
+      - ./docker/postgres/bootstrap.sql:/workspace/docker/postgres/bootstrap.sql:ro
+      - ./docker/postgres/migrations:/workspace/docker/postgres/migrations:ro
+      - ./docker/postgres/finalize-permissions.sql:/workspace/docker/postgres/finalize-permissions.sql:ro
+      - ./supabase:/workspace/supabase:ro
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      POSTGRES_DB: ${POSTGRES_DB}
+    mem_limit: 512m
+    cpus: 1.0
+    networks: [pymex-internal]
+    logging: *logging
+
+  api:
+    volumes:
+      - uploads:/app/uploads
+    container_name: pymex-api
+    image: ghcr.io/zhonyas-group/zh-inv-saas-api:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8787/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    environment:
+      TZ: America/Santo_Domingo
+      PORT: 8787
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+      DATABASE_NAME: ${POSTGRES_DB}
+      AUTHENTICATOR_PASSWORD: ${POSTGRES_PASSWORD}
+      AUTH_ADMIN_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRY: ${JWT_EXPIRY:-3600}
+      JWT_MAX_SESSION_SECONDS: ${JWT_MAX_SESSION_SECONDS:-28800}
+      TENANT_DATA_MASTER_KEY: ${TENANT_DATA_MASTER_KEY:?Configura TENANT_DATA_MASTER_KEY}
+      SITE_URL: ${SITE_URL}
+      STORAGE_DIR: /app/uploads
+      STORAGE_PUBLIC_BASE_URL: ${STORAGE_PUBLIC_BASE_URL:-${SITE_URL}/backend}
+    mem_limit: 256m
+    cpus: 1.0
+    networks: [pymex-internal]
+    logging: *logging
+
+  web:
+    container_name: pymex-web
+    image: ghcr.io/zhonyas-group/zh-inv-saas-web:latest
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: America/Santo_Domingo
+    mem_limit: 96m
+    cpus: 0.5
+    networks: [pymex-internal, web]
+    logging: *logging
+
+volumes:
+  uploads:
+  db-data:
+
+networks:
+  pymex-internal:
+    internal: true
+  web:
+    external: true

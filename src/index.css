@@ -1,0 +1,158 @@
+@import "@fontsource/inter/300.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/600.css";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-white: #FFFFFF;
+  --color-primary: #4F46E5;
+  --color-landing-accent: #C8FF66;
+  --color-primary-dark: #3730A3;
+  --color-secondary: #C7D2FE;
+  --color-secondary-dark: #4338CA;
+  --color-bg-app: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-txt-primary: #0F172A;
+  --color-txt-secondary: #64748B;
+  --color-success: #059669;
+  --color-danger: #E11D48;
+  --color-warning: #D97706;
+
+  --color-gray-50: #F8FAFC;
+  --color-gray-100: #F1F5F9;
+  --color-gray-150: #E7ECF3;
+  --color-gray-200: #E2E8F0;
+  --color-gray-300: #CBD5E1;
+  --color-gray-400: #94A3B8;
+  --color-gray-500: #64748B;
+  --color-gray-600: #475569;
+  --color-gray-700: #334155;
+  --color-gray-800: #1E293B;
+  --color-gray-900: #0F172A;
+
+  --color-slate-100: #F1F5F9;
+  --color-slate-200: #E2E8F0;
+  --color-slate-800: #1E293B;
+  --color-rose-50: #FFF1F2;
+  --color-rose-100: #FFE4E6;
+  --color-rose-200: #FECDD3;
+  --color-rose-300: #FDA4AF;
+  --color-rose-400: #FB7185;
+  --color-rose-600: #E11D48;
+  --color-rose-700: #BE123C;
+  --color-rose-800: #9F1239;
+  --color-pink-100: #FCE7F3;
+  --color-pink-800: #9D174D;
+  --color-purple-100: #E0E7FF;
+  --color-purple-200: #C7D2FE;
+  --color-purple-600: #4F46E5;
+  --color-purple-800: #3730A3;
+  --color-amber-50: #FFFBEB;
+  --color-amber-100: #FEF3C7;
+  --color-amber-200: #FDE68A;
+  --color-amber-400: #FBBF24;
+  --color-amber-500: #F59E0B;
+  --color-amber-600: #D97706;
+  --color-amber-700: #B45309;
+  --color-amber-800: #92400E;
+  --color-orange-100: #FFEDD5;
+  --color-orange-200: #FED7AA;
+  --color-orange-600: #EA580C;
+  --color-orange-800: #9A3412;
+  --color-emerald-50: #ECFDF5;
+  --color-emerald-100: #D1FAE5;
+  --color-emerald-200: #A7F3D0;
+  --color-emerald-700: #047857;
+  --color-emerald-800: #065F46;
+  --color-blue-100: #DBEAFE;
+  --color-blue-50: #EFF6FF;
+  --color-blue-200: #BFDBFE;
+  --color-blue-600: #2563EB;
+  --color-blue-800: #1E40AF;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-bg-app);
+    background-image:
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--color-bg-app) 35%, white) 0%,
+        var(--color-bg-app) 52%,
+        color-mix(in srgb, var(--color-bg-app) 45%, white) 100%
+      );
+    color: var(--color-txt-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  button, a, input, select, textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+.landing-page {
+  --landing-ink: var(--color-txt-primary);
+  background: var(--color-bg-app);
+}
+
+.landing-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+  background-size: 54px 54px;
+  mask-image: linear-gradient(to bottom, black 0%, transparent 86%);
+}
+
+.landing-word {
+  color: transparent;
+  background-image: linear-gradient(110deg, var(--color-primary) 0%, var(--color-secondary-dark) 38%, var(--color-txt-primary) 58%, var(--color-landing-accent) 100%);
+  background-size: 180% 100%;
+  background-position: 0% 50%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: landing-word-shift 8s ease-in-out infinite alternate;
+}
+
+@keyframes landing-word-shift {
+  to { background-position: 100% 50%; }
+}

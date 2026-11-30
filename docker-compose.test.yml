@@ -1,0 +1,60 @@
+name: pymex-test
+
+services:
+  db-test:
+    image: postgres:17-alpine
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./docker/postgres/init-auth.sh:/docker-entrypoint-initdb.d/00-init-auth.sh:ro
+      - ./docker/supabase/volumes/db/init-business-schema.sh:/docker-entrypoint-initdb.d/10-init-business-schema.sh:ro
+      - ./:/workspace:ro
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: 5432
+      POSTGRES_PORT: 5432
+      PGPASSWORD: test-only-postgres-password
+      POSTGRES_PASSWORD: test-only-postgres-password
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+    ports:
+      - "127.0.0.1:15432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api-test:
+    volumes:
+      - uploads:/app/uploads
+    build:
+      context: ./server
+    depends_on:
+      db-test:
+        condition: service_healthy
+    environment:
+      NODE_ENV: test
+      PORT: 8787
+      DATABASE_HOST: db-test
+      DATABASE_PORT: 5432
+      DATABASE_NAME: postgres
+      AUTHENTICATOR_PASSWORD: test-only-postgres-password
+      AUTH_ADMIN_PASSWORD: test-only-postgres-password
+      JWT_SECRET: test-only-jwt-secret-with-more-than-32-characters
+      TENANT_DATA_MASTER_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      JWT_EXPIRY: 3600
+      JWT_MAX_SESSION_SECONDS: 28800
+      SITE_URL: http://localhost:3000
+      STORAGE_DIR: /app/uploads
+      STORAGE_PUBLIC_BASE_URL: http://127.0.0.1:18787
+    ports:
+      - "127.0.0.1:18787:8787"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8787/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  uploads:

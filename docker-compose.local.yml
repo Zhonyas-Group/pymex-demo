@@ -1,0 +1,81 @@
+name: pymex-local
+
+# Entorno desechable y aislado para desarrollo en otra PC.
+# No usa el volumen, los contenedores ni las credenciales de producción.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    volumes:
+      - ./docker/postgres/init-auth.sh:/docker-entrypoint-initdb.d/00-init-auth.sh:ro
+      - ./docker/supabase/volumes/db/init-business-schema.sh:/docker-entrypoint-initdb.d/10-init-business-schema.sh:ro
+      - ./docker/local/seed-local.sql:/docker-entrypoint-initdb.d/20-seed-local.sql:ro
+      - ./:/workspace:ro
+      - local-db-data:/var/lib/postgresql/data
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-15433}:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    volumes:
+      - uploads:/app/uploads
+    build:
+      context: ./server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Almacenamiento persistente aislado de producción.
+      NODE_ENV: test
+      PORT: 8787
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+      DATABASE_NAME: ${POSTGRES_DB:-postgres}
+      AUTHENTICATOR_PASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD}
+      AUTH_ADMIN_PASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Configura JWT_SECRET}
+      TENANT_DATA_MASTER_KEY: ${TENANT_DATA_MASTER_KEY:?Configura TENANT_DATA_MASTER_KEY}
+      JWT_EXPIRY: ${JWT_EXPIRY:-3600}
+      JWT_MAX_SESSION_SECONDS: ${JWT_MAX_SESSION_SECONDS:-28800}
+      SITE_URL: http://localhost:${WEB_PORT:-3000}
+      STORAGE_DIR: /app/uploads
+      STORAGE_PUBLIC_BASE_URL: http://localhost:${WEB_PORT:-3000}/backend
+    ports:
+      - "127.0.0.1:${API_PORT:-18788}:8787"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  web:
+    build:
+      context: .
+      args:
+        VITE_API_URL: /backend
+        VITE_SHOW_TEST_ACCOUNTS: "true"
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  uploads:
+  local-db-data:

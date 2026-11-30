@@ -1,0 +1,24 @@
+-- ============================================================================
+-- FlorisManager · Las ENTRADAS dejan de tener proveedor
+-- ----------------------------------------------------------------------------
+-- Cómo usarlo:
+--   1. Supabase → SQL Editor → New query → pega TODO → Run.
+--   2. Ejecutar DESPUÉS de codigos_automaticos.sql.
+--   3. Vuelve a ejecutar `supabase/reservas.sql` (también es idempotente): allí
+--      vive `cambiar_estado_cotizacion`, que crea entradas compensatorias y ya
+--      no debe asignarles proveedor.
+--   Es IDEMPOTENTE (puede correrse varias veces sin duplicar nada).
+--
+-- ----------------------------------------------------------------------------
+-- QUÉ HACE
+-- ----------------------------------------------------------------------------
+--   `entradas.proveedor_id` pasa a ser opcional. El formulario ya no pide
+--   proveedor y la aplicación no lo guarda: las entradas nuevas quedan en NULL.
+--
+--   La columna y la tabla `proveedores` NO se eliminan. Las entradas antiguas
+--   conservan el proveedor que tenían, el módulo Proveedores sigue funcionando
+--   y la regla que impide borrar un proveedor con entradas asociadas sigue
+--   protegiendo esos registros históricos.
+-- ============================================================================
+
+alter table entradas alter column proveedor_id drop not null;

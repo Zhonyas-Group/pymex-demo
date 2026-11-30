@@ -1,0 +1,32 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+pymex-produccion.tar.gz
+backups/
+.env*
+!.env.example
+
+# Firebase (caché local de deploy)
+.firebase/
+
+# Documentos internos / gestión de proyecto (solo local)
+AI_HANDOFF.md
+PENDIENTES.md
+VALIDATION.md
+QA_PLAN.md
+metadata.json
+
+# Scripts de simulación y pruebas manuales (solo local)
+scripts/simulate-*.sql
+scripts/simulate-*.mjs
+scripts/test-*.sql
+
+# Imágenes al ejecutar la API fuera de Docker
+uploads/
+
+# Demo: archivos generados
+demo/runtime/generated/
+demo/.cache/

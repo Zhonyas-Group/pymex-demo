@@ -1,0 +1,11 @@
+[Unit]
+Description=Comprobación de salud de Pymex
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=@SERVICE_USER@
+WorkingDirectory=@PROJECT_DIR@
+EnvironmentFile=-@PROJECT_DIR@/docker/supabase/.env
+ExecStart=/bin/sh @PROJECT_DIR@/scripts/check-production.sh
