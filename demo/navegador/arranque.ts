@@ -7,13 +7,15 @@
 //   4. la primera vez, crea las cuentas de prueba y los datos de ejemplo.
 import { Buffer } from 'buffer';
 import { ENV_DEMO } from '../runtime/entorno';
-import { almacenArchivosNavegador, DB_ARCHIVOS } from './archivos';
+import { almacenArchivosNavegador } from './archivos';
 import { mostrarAvisoPestana, mostrarBarraDemo, mostrarCarga, mostrarErrorFatal } from './interfaz';
 
 const BASE = import.meta.env.BASE_URL; // "/" en desarrollo, "/pymex-demo/" en GitHub Pages
 const API_PREFIX = `${BASE}backend`;
-const DATA_DIR = 'idb://pymex-demo';
 const LOCK = 'pymex-demo-base';
+const PREFIJO_BASE = 'pymex-demo';
+// No empiezan por "pymex"/"app_": sobreviven a borrarSesionYPreferencias().
+const CLAVE_GENERACION = 'demo-generacion';
 const CLAVE_REINICIOS = 'demo-reinicios';
 
 (globalThis as any).Buffer = Buffer;
@@ -34,47 +36,58 @@ function tomarControlDeLaBase(): Promise<void> {
       .catch(() => {
         desconectada = true;
         mostrarAvisoPestana();
+        void cerrarBase?.().catch(() => undefined);
       });
   });
 }
 
-async function borrarDatosLocales(): Promise<void> {
-  const nombres = new Set<string>([DB_ARCHIVOS, '/pglite/pymex-demo', 'pymex-demo']);
-  try {
-    for (const db of await indexedDB.databases()) {
-      if (db.name && db.name.includes('pymex-demo')) nombres.add(db.name);
-    }
-  } catch { /* navegadores sin indexedDB.databases() */ }
-  await Promise.all([...nombres].map((nombre) => new Promise<void>((resolve) => {
-    const req = indexedDB.deleteDatabase(nombre);
-    req.onsuccess = req.onerror = req.onblocked = () => resolve();
-  })));
+// Cada versión de los datos y cada "restablecer" usan una base IndexedDB con
+// nombre nuevo. Así nunca hay que esperar a que se borre la anterior: un
+// borrado queda en cola mientras otra pestaña la tenga abierta y bloquearía
+// cualquier apertura posterior con el mismo nombre.
+function generacion(): number {
+  return Number(localStorage.getItem(CLAVE_GENERACION) ?? 0) || 0;
+}
+
+function nombreBase(version: string): string {
+  return `${PREFIJO_BASE}-${version}-g${generacion()}`;
+}
+
+function borrarSesionYPreferencias(): void {
   sessionStorage.clear();
   for (const clave of Object.keys(localStorage)) {
     if (clave.startsWith('app_') || clave.startsWith('pymex')) localStorage.removeItem(clave);
   }
 }
 
-async function existeBaseLocal(): Promise<boolean> {
+async function existeBase(nombre: string): Promise<boolean> {
   try {
-    return (await indexedDB.databases()).some((db) => db.name?.includes('pymex-demo') && db.name !== DB_ARCHIVOS);
+    return (await indexedDB.databases()).some((db) => db.name === `/pglite/${nombre}`);
   } catch {
     return false;
   }
 }
 
-/**
- * Borra los datos locales y recarga. Reabrir IndexedDB en la misma página puede
- * quedar bloqueado por la conexión anterior de PGlite; tras recargar ya no existe.
- */
-async function regenerarYRecargar(): Promise<void> {
+/** Borra en segundo plano las bases de versiones o reinicios anteriores (sin esperar). */
+async function limpiarBasesAntiguas(actual: string): Promise<void> {
+  try {
+    for (const db of await indexedDB.databases()) {
+      if (db.name?.startsWith(`/pglite/${PREFIJO_BASE}`) && db.name !== `/pglite/${actual}`) {
+        indexedDB.deleteDatabase(db.name);
+      }
+    }
+  } catch { /* navegadores sin indexedDB.databases() */ }
+}
+
+/** Pasa a una base nueva y recarga (máximo dos veces seguidas). */
+async function nuevaGeneracionYRecargar(): Promise<void> {
   const intentos = Number(localStorage.getItem(CLAVE_REINICIOS) ?? 0);
   if (intentos >= 2) {
     localStorage.removeItem(CLAVE_REINICIOS);
-    throw new Error('No se pudieron borrar los datos anteriores del demo. Cierra las demás pestañas del demo y recarga.');
+    throw new Error('No se pudo preparar la base local del demo. Cierra las demás pestañas del demo y recarga.');
   }
   localStorage.setItem(CLAVE_REINICIOS, String(intentos + 1));
-  await borrarDatosLocales();
+  localStorage.setItem(CLAVE_GENERACION, String(generacion() + 1));
   location.reload();
   await new Promise<never>(() => undefined);
 }
@@ -82,7 +95,8 @@ async function regenerarYRecargar(): Promise<void> {
 export async function restablecerDemo(): Promise<void> {
   desconectada = true;
   await cerrarBase?.().catch(() => undefined);
-  await borrarDatosLocales();
+  borrarSesionYPreferencias();
+  localStorage.setItem(CLAVE_GENERACION, String(generacion() + 1));
   location.href = BASE;
 }
 
@@ -133,30 +147,31 @@ async function iniciar(): Promise<void> {
   const swListo = registrarServiceWorker();
 
   carga.paso('Cargando PostgreSQL en el navegador…');
-  const { abrirBaseDemo, marcarSembrado } = await import('../runtime/db');
+  const { abrirBaseDemo, marcarSembrado, VERSION_COMPLETA } = await import('../runtime/db');
   const { setDemoFileStore } = await import('../runtime/shims/storage');
   setDemoFileStore(almacenArchivosNavegador);
 
-  // Una base local dañada (p. ej. la pestaña se cerró mientras PGlite guardaba)
-  // puede fallar o quedarse colgada al abrir: en ese caso se borra y se recarga.
-  const habiaDatos = await existeBaseLocal();
+  // Una base dañada (p. ej. la pestaña se cerró mientras PGlite guardaba) puede
+  // fallar o quedarse colgada al abrir: se pasa a una base nueva y se recarga.
+  const nombre = nombreBase(VERSION_COMPLETA);
+  const habiaDatos = await existeBase(nombre);
   let base: Awaited<ReturnType<typeof abrirBaseDemo>>;
   try {
-    const apertura = abrirBaseDemo(DATA_DIR);
+    const apertura = abrirBaseDemo(`idb://${nombre}`);
     base = habiaDatos
       ? await Promise.race([apertura, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('La base local no respondió.')), 30_000))])
       : await apertura;
   } catch (error) {
     if (!habiaDatos) throw error;
-    console.warn('[pymex-demo] base local dañada; se regenera.', error);
+    console.warn('[pymex-demo] base local dañada; se crea una nueva.', error);
     carga.paso('Reparando el entorno de demostración…');
-    return regenerarYRecargar();
+    return nuevaGeneracionYRecargar();
   }
   if (base.estado === 'reiniciar') {
-    // Datos de otra versión del demo (o un sembrado interrumpido).
-    carga.paso('Actualizando el entorno de demostración…');
+    // Sembrado interrumpido en una visita anterior.
+    carga.paso('Reparando el entorno de demostración…');
     await base.db.close().catch(() => undefined);
-    return regenerarYRecargar();
+    return nuevaGeneracionYRecargar();
   }
   localStorage.removeItem(CLAVE_REINICIOS);
 
@@ -181,6 +196,7 @@ async function iniciar(): Promise<void> {
   carga.cerrar();
   mostrarBarraDemo(restablecerDemo);
   await import('../../src/main.tsx');
+  setTimeout(() => { void limpiarBasesAntiguas(nombre); }, 5000);
 }
 
 iniciar().catch((error) => {

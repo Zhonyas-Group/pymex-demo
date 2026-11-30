@@ -6,7 +6,7 @@ import { setDemoDatabase } from './shims/pg';
 
 /** Cambia este número para obligar a todos los navegadores a regenerar sus datos. */
 export const VERSION_DATOS_DEMO = 2;
-const VERSION_COMPLETA = `${VERSION_ESQUEMA}-${VERSION_DATOS_DEMO}`;
+export const VERSION_COMPLETA = `${VERSION_ESQUEMA}-${VERSION_DATOS_DEMO}`;
 
 export interface BaseDemo {
   db: PGlite;
